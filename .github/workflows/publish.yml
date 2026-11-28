@@ -1,0 +1,40 @@
+name: Deploy Outfit Archive
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: outfit-pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Pages only
+        env:
+          OUTFIT_BUILD_KEY: ${{ secrets.OUTFIT_BUILD_KEY }}
+        run: node unpack.mjs . _site
+      - uses: actions/upload-pages-artifact@v4
+        id: site
+        with:
+          path: _site
+          retention-days: 1
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Remove temporary Pages artifact
+        if: ${{ always() && steps.site.outputs.artifact_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.site.outputs.artifact_id }}
+        run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}"
